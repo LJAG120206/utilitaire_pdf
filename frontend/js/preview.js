@@ -1,0 +1,213 @@
+/** PDF page preview + redaction overlay */
+const Preview = {
+  file: null,
+  pageCount: 0,
+  currentPage: 1,
+  thumbUrls: [],
+  redactRegions: [], // {page:0-based, x,y,width,height} normalized
+  drawing: null,
+
+  els: {},
+
+  init() {
+    this.els = {
+      empty: document.getElementById("preview-empty"),
+      stage: document.getElementById("preview-stage"),
+      img: document.getElementById("preview-img"),
+      nav: document.getElementById("preview-nav"),
+      indicator: document.getElementById("page-indicator"),
+      thumbs: document.getElementById("thumbnails"),
+      canvas: document.getElementById("redact-canvas"),
+      wrap: document.getElementById("preview-canvas-wrap"),
+      prev: document.getElementById("prev-page"),
+      next: document.getElementById("next-page"),
+    };
+
+    this.els.prev.addEventListener("click", () => this.goTo(this.currentPage - 1));
+    this.els.next.addEventListener("click", () => this.goTo(this.currentPage + 1));
+    this._bindRedactCanvas();
+  },
+
+  async load(file) {
+    this.clear();
+    this.file = file;
+    try {
+      const info = await API.info(file);
+      this.pageCount = info.page_count;
+      this.els.empty.classList.add("hidden");
+      this.els.stage.classList.remove("hidden");
+      this.els.nav.hidden = false;
+      await this.goTo(1);
+      await this._buildThumbs();
+    } catch (err) {
+      this.clear();
+      throw err;
+    }
+  },
+
+  async goTo(page) {
+    if (!this.file || page < 1 || page > this.pageCount) return;
+    this.currentPage = page;
+    this.els.indicator.textContent = `${page} / ${this.pageCount}`;
+    const blob = await API.previewBlob(this.file, page);
+    const url = URL.createObjectURL(blob);
+    const prev = this.els.img.dataset.url;
+    if (prev) URL.revokeObjectURL(prev);
+    this.els.img.src = url;
+    this.els.img.dataset.url = url;
+    this.els.img.onload = () => this._syncCanvas();
+    this._highlightThumb();
+    this._redrawRedactions();
+  },
+
+  async _buildThumbs() {
+    this.els.thumbs.innerHTML = "";
+    this.thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+    this.thumbUrls = [];
+
+    const maxThumbs = Math.min(this.pageCount, 12);
+    for (let i = 1; i <= maxThumbs; i++) {
+      try {
+        const blob = await API.previewBlob(this.file, i, 72);
+        const url = URL.createObjectURL(blob);
+        this.thumbUrls.push(url);
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = `Page ${i}`;
+        img.className = "thumb" + (i === this.currentPage ? " active" : "");
+        img.dataset.page = String(i);
+        img.addEventListener("click", () => this.goTo(i));
+        this.els.thumbs.appendChild(img);
+      } catch {
+        /* skip thumb on error */
+      }
+    }
+  },
+
+  _highlightThumb() {
+    this.els.thumbs.querySelectorAll(".thumb").forEach((el) => {
+      el.classList.toggle("active", Number(el.dataset.page) === this.currentPage);
+    });
+  },
+
+  setRedactMode(enabled) {
+    this.els.canvas.classList.toggle("hidden", !enabled);
+    if (enabled) this._syncCanvas();
+  },
+
+  getRedactRegions() {
+    return this.redactRegions.slice();
+  },
+
+  clearRedactions() {
+    this.redactRegions = [];
+    this._redrawRedactions();
+  },
+
+  _syncCanvas() {
+    const img = this.els.img;
+    const canvas = this.els.canvas;
+    canvas.width = img.clientWidth;
+    canvas.height = img.clientHeight;
+    this._redrawRedactions();
+  },
+
+  _bindRedactCanvas() {
+    const canvas = this.els.canvas;
+    const toNorm = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) / rect.width,
+        y: (e.clientY - rect.top) / rect.height,
+      };
+    };
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (canvas.classList.contains("hidden")) return;
+      const p = toNorm(e);
+      this.drawing = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (!this.drawing) return;
+      const p = toNorm(e);
+      this.drawing.x1 = p.x;
+      this.drawing.y1 = p.y;
+      this._redrawRedactions();
+    });
+
+    const endDraw = () => {
+      if (!this.drawing) return;
+      const d = this.drawing;
+      this.drawing = null;
+      const x = Math.min(d.x0, d.x1);
+      const y = Math.min(d.y0, d.y1);
+      const width = Math.abs(d.x1 - d.x0);
+      const height = Math.abs(d.y1 - d.y0);
+      if (width > 0.01 && height > 0.01) {
+        this.redactRegions.push({
+          page: this.currentPage - 1,
+          x,
+          y,
+          width,
+          height,
+        });
+      }
+      this._redrawRedactions();
+    };
+
+    canvas.addEventListener("mouseup", endDraw);
+    canvas.addEventListener("mouseleave", endDraw);
+  },
+
+  _redrawRedactions() {
+    const canvas = this.els.canvas;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const drawRect = (r, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        r.x * canvas.width,
+        r.y * canvas.height,
+        r.width * canvas.width,
+        r.height * canvas.height
+      );
+    };
+
+    this.redactRegions
+      .filter((r) => r.page === this.currentPage - 1)
+      .forEach((r) => drawRect(r, "rgba(0,0,0,0.75)"));
+
+    if (this.drawing) {
+      const d = this.drawing;
+      drawRect(
+        {
+          x: Math.min(d.x0, d.x1),
+          y: Math.min(d.y0, d.y1),
+          width: Math.abs(d.x1 - d.x0),
+          height: Math.abs(d.y1 - d.y0),
+        },
+        "rgba(58,239,160,0.35)"
+      );
+    }
+  },
+
+  clear() {
+    this.file = null;
+    this.pageCount = 0;
+    this.currentPage = 1;
+    this.redactRegions = [];
+    this.thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+    this.thumbUrls = [];
+    if (this.els.img?.dataset.url) {
+      URL.revokeObjectURL(this.els.img.dataset.url);
+      delete this.els.img.dataset.url;
+    }
+    if (this.els.empty) this.els.empty.classList.remove("hidden");
+    if (this.els.stage) this.els.stage.classList.add("hidden");
+    if (this.els.nav) this.els.nav.hidden = true;
+    if (this.els.thumbs) this.els.thumbs.innerHTML = "";
+    this.setRedactMode(false);
+  },
+};

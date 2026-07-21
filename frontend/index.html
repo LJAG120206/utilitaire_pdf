@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Toolbox — Utilitaire PDF local</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            ink: {
+              950: '#071214',
+              900: '#0c1c1f',
+              800: '#143033',
+              700: '#1e4549',
+              600: '#2a5c61',
+            },
+            mint: {
+              300: '#7dffc3',
+              400: '#3eefa0',
+              500: '#1ad47a',
+            },
+            sand: {
+              100: '#e8f0ee',
+              200: '#c5d4d0',
+              400: '#8aa39c',
+            },
+          },
+          boxShadow: {
+            glow: '0 0 40px rgba(58, 239, 160, 0.12)',
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="font-sans text-sand-100 antialiased min-h-screen">
+  <div class="bg-mesh fixed inset-0 -z-10"></div>
+
+  <header class="border-b border-white/5 backdrop-blur-md sticky top-0 z-40 bg-ink-950/70">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-mint-500/15 border border-mint-400/30 flex items-center justify-center">
+          <svg class="w-5 h-5 text-mint-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-lg font-semibold tracking-tight leading-none">PDF Toolbox</p>
+          <p class="text-[11px] text-sand-400 font-mono mt-0.5">local · privé · sécurisé</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-sand-400">
+        <span id="health-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ink-800/80 border border-white/5">
+          <span class="w-1.5 h-1.5 rounded-full bg-sand-400" id="health-dot"></span>
+          <span id="health-text">connexion…</span>
+        </span>
+        <a href="/docs" class="hidden sm:inline hover:text-mint-400 transition-colors" target="_blank" rel="noopener">API docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <section class="mb-10 animate-fade-in">
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight max-w-xl">
+        Administrez vos PDF<br />
+        <span class="text-mint-400">sans quitter votre serveur.</span>
+      </h1>
+      <p class="mt-3 text-sand-400 max-w-lg text-[15px] leading-relaxed">
+        Fusion, découpage, rotation, masquage sécurisé et OCR — tout reste en local.
+      </p>
+    </section>
+
+    <!-- Tool tabs -->
+    <nav class="flex flex-wrap gap-2 mb-8" id="tool-tabs" role="tablist">
+      <button data-tool="merge" class="tool-tab active">Fusionner</button>
+      <button data-tool="split" class="tool-tab">Découper</button>
+      <button data-tool="rotate" class="tool-tab">Pivoter</button>
+      <button data-tool="reorder" class="tool-tab">Réorganiser</button>
+      <button data-tool="delete" class="tool-tab">Supprimer</button>
+      <button data-tool="redact" class="tool-tab">Masquer</button>
+      <button data-tool="convert" class="tool-tab">Convertir</button>
+      <button data-tool="ocr" class="tool-tab">OCR</button>
+    </nav>
+
+    <div class="grid lg:grid-cols-5 gap-6">
+      <!-- Left: upload + options -->
+      <section class="lg:col-span-2 space-y-5">
+        <div
+          id="dropzone"
+          class="dropzone group relative rounded-2xl border border-dashed border-sand-400/25 bg-ink-900/50 p-8 text-center transition-all duration-300 hover:border-mint-400/40 hover:bg-ink-800/40 cursor-pointer"
+        >
+          <input type="file" id="file-input" class="absolute inset-0 opacity-0 cursor-pointer" accept="application/pdf,.pdf" multiple />
+          <div class="pointer-events-none">
+            <div class="mx-auto w-12 h-12 rounded-xl bg-ink-800 border border-white/5 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
+              <svg class="w-6 h-6 text-mint-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+              </svg>
+            </div>
+            <p class="font-medium">Glissez vos PDF ici</p>
+            <p class="text-sm text-sand-400 mt-1">ou cliquez pour parcourir</p>
+          </div>
+        </div>
+
+        <ul id="file-list" class="space-y-2"></ul>
+
+        <!-- Dynamic options per tool -->
+        <div id="options-panel" class="rounded-2xl border border-white/5 bg-ink-900/60 p-5 space-y-4">
+          <h2 class="text-sm font-semibold text-sand-200 uppercase tracking-wider" id="options-title">Options</h2>
+          <div id="options-fields"></div>
+          <button id="run-btn" type="button" class="btn-primary w-full" disabled>
+            Lancer
+          </button>
+        </div>
+
+        <div id="status" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+      </section>
+
+      <!-- Right: preview -->
+      <section class="lg:col-span-3">
+        <div class="rounded-2xl border border-white/5 bg-ink-900/60 min-h-[420px] p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-sand-200 uppercase tracking-wider">Prévisualisation</h2>
+            <div class="flex items-center gap-2" id="preview-nav" hidden>
+              <button id="prev-page" class="btn-ghost" type="button" aria-label="Page précédente">‹</button>
+              <span class="font-mono text-xs text-sand-400" id="page-indicator">1 / 1</span>
+              <button id="next-page" class="btn-ghost" type="button" aria-label="Page suivante">›</button>
+            </div>
+          </div>
+
+          <div id="preview-empty" class="flex flex-col items-center justify-center h-[360px] text-sand-400">
+            <p class="text-sm">Ajoutez un PDF pour prévisualiser les pages</p>
+          </div>
+
+          <div id="preview-stage" class="hidden relative">
+            <div id="preview-canvas-wrap" class="relative mx-auto max-w-full overflow-auto rounded-lg bg-ink-950/80 border border-white/5 shadow-glow">
+              <img id="preview-img" alt="Aperçu page PDF" class="mx-auto max-h-[520px] w-auto select-none" />
+              <canvas id="redact-canvas" class="absolute inset-0 w-full h-full cursor-crosshair hidden"></canvas>
+            </div>
+            <div id="thumbnails" class="mt-4 flex gap-2 overflow-x-auto pb-2"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="max-w-6xl mx-auto px-4 sm:px-6 py-8 border-t border-white/5 mt-8">
+    <p class="text-xs text-sand-400 font-mono">PDF Toolbox · hébergé localement · aucune donnée envoyée à l’extérieur</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/preview.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
