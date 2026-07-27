@@ -15,16 +15,35 @@ const Preview = {
       stage: document.getElementById("preview-stage"),
       img: document.getElementById("preview-img"),
       nav: document.getElementById("preview-nav"),
-      indicator: document.getElementById("page-indicator"),
+      goto: document.getElementById("goto-page"),
+      total: document.getElementById("page-total"),
       thumbs: document.getElementById("thumbnails"),
       canvas: document.getElementById("redact-canvas"),
       wrap: document.getElementById("preview-canvas-wrap"),
       prev: document.getElementById("prev-page"),
       next: document.getElementById("next-page"),
+      first: document.getElementById("first-page"),
+      last: document.getElementById("last-page"),
     };
 
     this.els.prev.addEventListener("click", () => this.goTo(this.currentPage - 1));
     this.els.next.addEventListener("click", () => this.goTo(this.currentPage + 1));
+    this.els.first?.addEventListener("click", () => this.goTo(1));
+    this.els.last?.addEventListener("click", () => this.goTo(this.pageCount));
+
+    const jump = () => {
+      const n = parseInt(this.els.goto?.value, 10);
+      if (!Number.isNaN(n)) this.goTo(n);
+      else if (this.els.goto) this.els.goto.value = String(this.currentPage);
+    };
+    this.els.goto?.addEventListener("change", jump);
+    this.els.goto?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        jump();
+      }
+    });
+
     this._bindRedactCanvas();
   },
 
@@ -37,8 +56,16 @@ const Preview = {
       this.els.empty.classList.add("hidden");
       this.els.stage.classList.remove("hidden");
       this.els.nav.hidden = false;
+      if (this.els.goto) {
+        this.els.goto.max = String(this.pageCount);
+        this.els.goto.value = "1";
+      }
+      if (this.els.total) this.els.total.textContent = String(this.pageCount);
       await this.goTo(1);
       await this._buildThumbs();
+      if (typeof App !== "undefined" && App.tool === "convert") {
+        App._refreshPngPicker?.();
+      }
     } catch (err) {
       this.clear();
       throw err;
@@ -48,7 +75,8 @@ const Preview = {
   async goTo(page) {
     if (!this.file || page < 1 || page > this.pageCount) return;
     this.currentPage = page;
-    this.els.indicator.textContent = `${page} / ${this.pageCount}`;
+    if (this.els.goto) this.els.goto.value = String(page);
+    if (this.els.total) this.els.total.textContent = String(this.pageCount);
     const blob = await API.previewBlob(this.file, page);
     const url = URL.createObjectURL(blob);
     const prev = this.els.img.dataset.url;
@@ -65,8 +93,25 @@ const Preview = {
     this.thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     this.thumbUrls = [];
 
-    const maxThumbs = Math.min(this.pageCount, 12);
-    for (let i = 1; i <= maxThumbs; i++) {
+    // Large docs: compact numbered strip (fast jump). Small docs: image thumbs.
+    if (this.pageCount > 16) {
+      this.els.thumbs.className = "mt-4 page-jump-strip";
+      for (let i = 1; i <= this.pageCount; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "page-chip" + (i === this.currentPage ? " selected" : "");
+        btn.dataset.page = String(i);
+        btn.textContent = String(i);
+        btn.title = `Aller à la page ${i}`;
+        btn.addEventListener("click", () => this.goTo(i));
+        this.els.thumbs.appendChild(btn);
+      }
+      this._scrollActiveIntoView();
+      return;
+    }
+
+    this.els.thumbs.className = "mt-4 flex gap-2 overflow-x-auto pb-2";
+    for (let i = 1; i <= this.pageCount; i++) {
       try {
         const blob = await API.previewBlob(this.file, i, 72);
         const url = URL.createObjectURL(blob);
@@ -88,6 +133,15 @@ const Preview = {
     this.els.thumbs.querySelectorAll(".thumb").forEach((el) => {
       el.classList.toggle("active", Number(el.dataset.page) === this.currentPage);
     });
+    this.els.thumbs.querySelectorAll(".page-chip").forEach((el) => {
+      el.classList.toggle("selected", Number(el.dataset.page) === this.currentPage);
+    });
+    this._scrollActiveIntoView();
+  },
+
+  _scrollActiveIntoView() {
+    const active = this.els.thumbs.querySelector(".page-chip.selected, .thumb.active");
+    active?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   },
 
   setRedactMode(enabled) {

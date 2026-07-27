@@ -4,6 +4,8 @@ Utilitaire web **privé** d’administration de fichiers PDF, conçu pour tourne
 
 Fusion, découpage, réorganisation, rotation, masquage sécurisé (redaction), conversion et OCR — **aucune donnée n’est envoyée à l’extérieur**.
 
+> **Mode opératoire de lancement** : voir [`MODE_OPERATOIRE.md`](./MODE_OPERATOIRE.md) (installation, démarrage Docker / Python, vérifications, dépannage).
+
 ---
 
 ## Fonctionnalités
@@ -16,7 +18,7 @@ Fusion, découpage, réorganisation, rotation, masquage sécurisé (redaction), 
 | **Réorganiser** | Réordonner les pages |
 | **Supprimer** | Retirer des pages |
 | **Masquer** | Redaction sécurisée (zones dessinées ou recherche de texte) — contenu réellement effacé |
-| **Convertir** | PDF → images PNG (ZIP) |
+| **Export PNG** | PDF → PNG **dans le navigateur** (pdf.js + canvas, sans serveur) |
 | **OCR** | Extraction de texte (Tesseract, FR/EN) |
 
 ---
@@ -109,7 +111,16 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ---
 
-## API (aperçu)
+## Export PNG (navigateur uniquement)
+
+L’onglet **Export PNG** utilise [`pdf.js`](https://mozilla.github.io/pdf.js/) côté client :
+
+1. lecture du PDF dans le navigateur ;
+2. rendu de chaque page dans un `<canvas>` HTML5 ;
+3. téléchargement via `canvas.toDataURL('image/png')`.
+
+Aucune dépendance système (Ghostscript, Poppler, node-canvas) n’est requise pour cette fonctionnalité.
+
 
 Préfixe : `/api`
 

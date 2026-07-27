@@ -146,26 +146,71 @@ const TOOLS = {
     },
   },
   convert: {
-    title: "Convertir",
-    action: "Convertir en images",
+    title: "Export PNG",
+    action: "Exporter en PNG",
     multiple: false,
     minFiles: 1,
     fields: () => `
+      <p class="text-sm text-sand-400">
+        Conversion <span class="text-sand-200 font-medium">100&nbsp;% navigateur</span>
+        (pdf.js → canvas → PNG). Aucun envoi serveur.
+      </p>
       <div class="field">
-        <label for="opt-dpi">DPI</label>
-        <select id="opt-dpi">
-          <option value="100">100</option>
-          <option value="150" selected>150</option>
-          <option value="200">200</option>
-          <option value="300">300</option>
-        </select>
+        <label for="opt-png-name">Nom de sortie</label>
+        <input id="opt-png-name" type="text" placeholder="ex: scan_contrat" autocomplete="off" />
+        <p class="text-xs text-sand-400 mt-1.5">
+          Une page → <span class="font-mono">nom.png</span> · plusieurs → <span class="font-mono">nom_1.png</span>, <span class="font-mono">nom_2.png</span>…
+        </p>
       </div>
-      <p class="text-xs text-sand-400">Chaque page devient une image PNG dans une archive ZIP.</p>`,
+      <div class="field">
+        <label>Pages à exporter</label>
+        <div id="png-page-picker"></div>
+      </div>
+      <div class="field">
+        <label for="opt-dpi">Qualité (DPI approx.)</label>
+        <select id="opt-dpi">
+          <option value="96">96 — écran</option>
+          <option value="150" selected>150 — standard</option>
+          <option value="200">200 — nette</option>
+          <option value="300">300 — impression</option>
+        </select>
+      </div>`,
+    onShow: () => {
+      setTimeout(() => {
+        const nameInput = document.getElementById("opt-png-name");
+        if (nameInput && App.files[0] && !nameInput.value) {
+          nameInput.value = PdfPng.baseName(App.files[0]);
+        }
+        App._refreshPngPicker();
+      }, 0);
+    },
     run: async (files) => {
-      const fd = new FormData();
-      fd.append("file", files[0]);
-      fd.append("dpi", document.getElementById("opt-dpi").value);
-      return API.download("/convert/to-images", fd, "pages.zip");
+      const dpi = document.getElementById("opt-dpi")?.value || "150";
+      const outputName = document.getElementById("opt-png-name")?.value?.trim();
+      if (!outputName) throw new Error("Indiquez un nom de sortie.");
+
+      const selected = PagePicker.getSelected();
+      if (!selected.length) {
+        throw new Error("Sélectionnez au moins une page dans la grille.");
+      }
+
+      const result = await PdfPng.exportPages(files[0], {
+        pages: selected.join(","),
+        dpi,
+        outputName,
+        onProgress: (done, total, pageNum) => {
+          const el = document.getElementById("status");
+          if (!el) return;
+          el.classList.remove("hidden", "status-ok", "status-err");
+          el.classList.add("status-info");
+          el.textContent = `Rendu navigateur… page ${pageNum} (${done}/${total})`;
+        },
+      });
+
+      return {
+        filename: result.count === 1 ? result.filenames[0] : `${result.count} fichiers PNG`,
+        size: null,
+      };
     },
   },
   ocr: {
@@ -296,6 +341,11 @@ const App = {
           orderInput.value = Array.from({ length: Preview.pageCount }, (_, i) => i + 1).join(",");
         }
       }
+      if (this.tool === "convert") {
+        const nameInput = document.getElementById("opt-png-name");
+        if (nameInput) nameInput.value = PdfPng.baseName(this.files[0]);
+        this._refreshPngPicker();
+      }
     } catch (err) {
       this._status(`Prévisualisation: ${err.message}`, "err");
     }
@@ -336,6 +386,12 @@ const App = {
     document.getElementById("options-fields").innerHTML = cfg.fields();
     document.getElementById("run-btn").textContent = cfg.action;
     cfg.onShow?.();
+  },
+
+  _refreshPngPicker() {
+    const el = document.getElementById("png-page-picker");
+    if (!el) return;
+    PagePicker.mount(el, Preview.pageCount || 0, { preselectAll: false });
   },
 
   _updateRunState() {

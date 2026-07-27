@@ -90,7 +90,7 @@
       <button data-tool="reorder" class="tool-tab">Réorganiser</button>
       <button data-tool="delete" class="tool-tab">Supprimer</button>
       <button data-tool="redact" class="tool-tab">Masquer</button>
-      <button data-tool="convert" class="tool-tab">Convertir</button>
+      <button data-tool="convert" class="tool-tab">Export PNG</button>
       <button data-tool="ocr" class="tool-tab">OCR</button>
     </nav>
 
@@ -132,10 +132,16 @@
         <div class="rounded-2xl border border-white/5 bg-ink-900/60 min-h-[420px] p-5">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-sm font-semibold text-sand-200 uppercase tracking-wider">Prévisualisation</h2>
-            <div class="flex items-center gap-2" id="preview-nav" hidden>
+            <div class="flex items-center gap-1.5" id="preview-nav" hidden>
+              <button id="first-page" class="btn-ghost" type="button" aria-label="Première page" title="Première">«</button>
               <button id="prev-page" class="btn-ghost" type="button" aria-label="Page précédente">‹</button>
-              <span class="font-mono text-xs text-sand-400" id="page-indicator">1 / 1</span>
+              <label class="flex items-center gap-1 font-mono text-xs text-sand-400">
+                <input id="goto-page" type="number" min="1" value="1"
+                  class="w-14 px-1.5 py-1 rounded-md bg-ink-950 border border-white/10 text-center text-sand-100 outline-none focus:border-mint-400/50" />
+                <span>/ <span id="page-total">1</span></span>
+              </label>
               <button id="next-page" class="btn-ghost" type="button" aria-label="Page suivante">›</button>
+              <button id="last-page" class="btn-ghost" type="button" aria-label="Dernière page" title="Dernière">»</button>
             </div>
           </div>
 
@@ -159,8 +165,12 @@
     <p class="text-xs text-sand-400 font-mono">PDF Toolbox · hébergé localement · aucune donnée envoyée à l’extérieur</p>
   </footer>
 
+  <!-- pdf.js loaded on demand by pdf-png.js (CDN) for client-side PNG export -->
+  <canvas id="pdf-export-canvas" class="hidden" aria-hidden="true"></canvas>
   <script src="/js/api.js"></script>
   <script src="/js/preview.js"></script>
+  <script src="/js/pdf-png.js"></script>
+  <script src="/js/page-picker.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
