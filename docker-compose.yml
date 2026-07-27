@@ -3,13 +3,13 @@ services:
     build: .
     container_name: pdf-toolbox
     ports:
-      - "8000:8000"
+      - "8742:8742"
     volumes:
       - ./backend/uploads:/app/backend/uploads
       - ./backend/temp:/app/backend/temp
       - ./backend/output:/app/backend/output
     environment:
       - APP_HOST=0.0.0.0
-      - APP_PORT=8000
+      - APP_PORT=8742
       - MAX_UPLOAD_SIZE_MB=100
     restart: unless-stopped

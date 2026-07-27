@@ -6,6 +6,8 @@ Fusion, découpage, réorganisation, rotation, masquage sécurisé (redaction), 
 
 > **Mode opératoire de lancement** : voir [`MODE_OPERATOIRE.md`](./MODE_OPERATOIRE.md) (installation, démarrage Docker / Python, vérifications, dépannage).
 
+**Lancement Windows rapide** : double-cliquer `Lancer_PDF_Toolbox.bat` ou `PDF_Toolbox.exe` (ouvre le navigateur automatiquement).
+
 ---
 
 ## Fonctionnalités
@@ -86,9 +88,9 @@ cd utilitaire_pdf
 docker compose up --build
 ```
 
-Ouvrez [http://localhost:8000](http://localhost:8000).
+Ouvrez [http://localhost:8742](http://localhost:8742).
 
-API interactive : [http://localhost:8000/docs](http://localhost:8000/docs).
+API interactive : [http://localhost:8742/docs](http://localhost:8742/docs).
 
 ### En local (venv Python)
 
@@ -106,7 +108,7 @@ pip install -r backend/requirements.txt
 copy .env.example .env   # ou: cp .env.example .env
 
 cd backend
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8742
 ```
 
 ---
@@ -199,7 +201,7 @@ git remote set-url origin git@github.com:LJAG120206/utilitaire_pdf.git
 - Application destinée à un usage **local / réseau privé**
 - Les uploads sont traités sur le serveur et stockés temporairement dans `backend/uploads`, `temp`, `output`
 - Le masquage (redaction) utilise les annotations PyMuPDF puis `apply_redactions` : le contenu sous-jacent est **supprimé**, pas seulement recouvert
-- Ne pas exposer le port 8000 sur Internet sans reverse proxy, HTTPS et contrôle d’accès
+- Ne pas exposer le port 8742 sur Internet sans reverse proxy, HTTPS et contrôle d’accès
 
 ---
 

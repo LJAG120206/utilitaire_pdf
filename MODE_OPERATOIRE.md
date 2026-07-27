@@ -5,9 +5,9 @@ Document opérationnel pour **récupérer**, **installer** et **démarrer** l’
 | Élément | Valeur |
 |--------|--------|
 | Application | PDF Toolbox |
-| Port par défaut | `8000` |
-| URL | http://localhost:8000 |
-| API (docs) | http://localhost:8000/docs |
+| Port par défaut | `8742` |
+| URL | http://localhost:8742 |
+| API (docs) | http://localhost:8742/docs |
 | Dépôt | https://github.com/LJAG120206/utilitaire_pdf |
 
 ---
@@ -78,9 +78,9 @@ docker compose up --build -d
 
 ### 4.2 Vérification
 
-1. Ouvrir un navigateur sur **http://localhost:8000**
+1. Ouvrir un navigateur sur **http://localhost:8742**
 2. Contrôler le badge **API OK** en haut à droite
-3. (Optionnel) Tester **http://localhost:8000/api/health** → `{"status":"ok",...}`
+3. (Optionnel) Tester **http://localhost:8742/api/health** → `{"status":"ok",...}`
 
 ### 4.3 Arrêt
 
@@ -90,9 +90,30 @@ docker compose down
 
 ---
 
-## 5. Lancement en local (venv Python) — Windows
+## 5. Lancement rapide (Windows) — recommandé au quotidien
 
-### 5.1 Première installation (une seule fois)
+### Option 1 — Double-clic (BAT)
+
+1. Installer une fois le venv (section « Première installation » ci-dessous si besoin)
+2. Double-cliquer sur **`Lancer_PDF_Toolbox.bat`** à la racine du projet  
+3. Le serveur démarre et le navigateur s’ouvre sur **http://127.0.0.1:8742**
+4. Pour arrêter : `Ctrl+C` dans la fenêtre noire, ou fermer la fenêtre
+
+### Option 2 — Exécutable `.exe`
+
+1. Construire une fois le lanceur :
+
+```powershell
+.\scripts\build_launcher_exe.ps1
+```
+
+2. Un fichier **`PDF_Toolbox.exe`** est créé à la racine  
+3. Double-cliquer dessus (il doit rester **à côté** de `.venv` et `backend/`)  
+4. Même comportement : serveur + ouverture automatique du navigateur
+
+> L’`.exe` est un lanceur léger : il n’embarque pas Python ni les dépendances PDF. Le dossier `.venv` reste obligatoire.
+
+### Première installation du venv (une seule fois)
 
 ```powershell
 cd utilitaire_pdf
@@ -114,15 +135,15 @@ copy .env.example .env
 cd utilitaire_pdf
 .\.venv\Scripts\Activate.ps1
 cd backend
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8742
 ```
 
 Alternative : double-clic sur `run.bat` (si le venv existe déjà à la racine).
 
 ### 5.3 Vérification
 
-- Interface : **http://localhost:8000**
-- Santé API : **http://localhost:8000/api/health**
+- Interface : **http://localhost:8742**
+- Santé API : **http://localhost:8742/api/health**
 
 ### 5.4 Arrêt
 
@@ -140,7 +161,7 @@ pip install -r backend/requirements.txt
 cp .env.example .env
 
 cd backend
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8742
 ```
 
 ---
@@ -149,11 +170,11 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 | Action | Comment |
 |--------|---------|
-| Ouvrir l’outil | http://localhost:8000 |
+| Ouvrir l’outil | http://localhost:8742 |
 | Changer d’outil | Onglets (Fusionner, Découper, Export PNG, etc.) |
 | Déposer un PDF | Zone drag & drop ou clic |
 | Export PNG | Nom de sortie + grille de pages + Exporter |
-| Documentation API | http://localhost:8000/docs |
+| Documentation API | http://localhost:8742/docs |
 
 Les fichiers traités restent sur la machine (`backend/uploads`, `backend/temp`, `backend/output`).
 
@@ -164,7 +185,7 @@ Les fichiers traités restent sur la machine (`backend/uploads`, `backend/temp`,
 | Symptôme | Vérification / action |
 |----------|------------------------|
 | Badge **API offline** | Le serveur n’est pas démarré, ou mauvais port |
-| Port 8000 déjà utilisé | Changer le port : `uvicorn ... --port 8001` ou modifier `docker-compose.yml` |
+| Port 8742 déjà utilisé | Changer le port : `uvicorn ... --port 9876` ou modifier `docker-compose.yml` |
 | `ModuleNotFoundError` | Activer le venv et relancer `pip install -r backend/requirements.txt` |
 | OCR en échec | Installer Tesseract + langues `fra` / `eng`, vérifier le `PATH` |
 | Page blanche / JS manquant | Hard refresh (`Ctrl+F5`), vérifier que le serveur sert bien `/js/...` |
@@ -173,7 +194,7 @@ Les fichiers traités restent sur la machine (`backend/uploads`, `backend/temp`,
 Test santé rapide :
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/api/health
+Invoke-RestMethod http://127.0.0.1:8742/api/health
 ```
 
 ---
@@ -183,7 +204,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/health
 - [ ] Projet cloné ou à jour (`git pull`)
 - [ ] Docker **ou** venv Python prêt
 - [ ] Service démarré sans erreur dans le terminal
-- [ ] http://localhost:8000 accessible
+- [ ] http://localhost:8742 accessible
 - [ ] Badge **API OK** visible
 - [ ] Test simple (ex. fusion de 2 PDF ou export PNG d’une page)
 
@@ -192,7 +213,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/health
 ## 10. Sécurité (rappel)
 
 - Usage prévu : **réseau local / privé**
-- Ne pas exposer le port 8000 sur Internet sans reverse proxy, HTTPS et contrôle d’accès
+- Ne pas exposer le port 8742 sur Internet sans reverse proxy, HTTPS et contrôle d’accès
 - Les PDF uploadés sont stockés temporairement sur le serveur hôte
 
 ---

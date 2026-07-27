@@ -22,6 +22,6 @@ RUN mkdir -p /app/backend/uploads /app/backend/temp /app/backend/output
 
 WORKDIR /app/backend
 
-EXPOSE 8000
+EXPOSE 8742
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8742"]

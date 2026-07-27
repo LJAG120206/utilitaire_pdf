@@ -8,12 +8,12 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     app_name: str = "PDF Toolbox"
     app_host: str = "0.0.0.0"
-    app_port: int = 8000
+    app_port: int = 8742
     max_upload_size_mb: int = 100
     upload_dir: str = "uploads"
     temp_dir: str = "temp"
     output_dir: str = "output"
-    cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
+    cors_origins: str = "http://localhost:8742,http://127.0.0.1:8742"
 
     @property
     def max_upload_bytes(self) -> int:

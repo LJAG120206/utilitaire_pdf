@@ -63,5 +63,12 @@ yarn-error.log*
 # Docker
 *.log
 
+# Launcher build artifacts
+build/
+dist/
+*.spec
+# Keep the final launcher if committed intentionally:
+# PDF_Toolbox.exe
+
 # OS
 desktop.ini
