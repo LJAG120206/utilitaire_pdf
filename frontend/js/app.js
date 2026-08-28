@@ -1,4 +1,7 @@
 /** PDF Toolbox — main UI controller */
+const IMAGE_ACCEPT =
+  "image/png,image/jpeg,image/webp,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.gif,.bmp";
+
 const TOOLS = {
   merge: {
     title: "Fusionner",
@@ -213,6 +216,123 @@ const TOOLS = {
       };
     },
   },
+  png2pdf: {
+    title: "PNG → PDF",
+    action: "Créer le PDF",
+    multiple: true,
+    minFiles: 1,
+    kind: "image",
+    accept: IMAGE_ACCEPT,
+    nameField: "opt-img-pdf-name",
+    dropHint: "Glissez vos PNG ici",
+    dropSub: "plusieurs images → un seul PDF",
+    fields: () => `
+      <p class="text-sm text-sand-400">
+        Une ou plusieurs images (PNG, JPEG, WebP…) → <span class="text-sand-200 font-medium">un seul PDF</span>.
+        L’ordre de la liste devient l’ordre des pages.
+      </p>
+      <div class="field">
+        <label for="opt-img-pdf-name">Nom du PDF</label>
+        <input id="opt-img-pdf-name" type="text" placeholder="ex: scans" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="opt-img-page-format">Format des pages</label>
+        <select id="opt-img-page-format">
+          <option value="a4" selected>A4 (image ajustée, orientation auto)</option>
+          <option value="original">Taille de l’image</option>
+        </select>
+      </div>`,
+    onShow: () => {
+      setTimeout(() => {
+        const nameInput = document.getElementById("opt-img-pdf-name");
+        if (nameInput && App.files[0] && !nameInput.value) {
+          nameInput.value = App._imagePdfBaseName(App.files[0]);
+        }
+      }, 0);
+    },
+    run: async (files) => {
+      const outputName = document.getElementById("opt-img-pdf-name")?.value?.trim() || "images";
+      const pageFormat = document.getElementById("opt-img-page-format")?.value || "a4";
+      const fd = new FormData();
+      files.forEach((f) => fd.append("files", f));
+      fd.append("page_format", pageFormat);
+      fd.append("output_name", outputName);
+      const stem = outputName.replace(/\.pdf$/i, "") || "images";
+      return API.download("/convert/from-images", fd, `${stem}.pdf`);
+    },
+  },
+  mergepng: {
+    title: "Fusionner PNG",
+    action: "Fusionner les images",
+    multiple: true,
+    minFiles: 2,
+    kind: "image",
+    accept: IMAGE_ACCEPT,
+    nameField: "opt-merge-png-name",
+    dropHint: "Glissez vos PNG ici",
+    dropSub: "plusieurs PNG → une seule image",
+    fields: () => `
+      <p class="text-sm text-sand-400">
+        Assemblez au moins 2 images en <span class="text-sand-200 font-medium">un seul PNG</span>.
+        L’ordre de la liste est respecté (↑ ↓ pour réordonner).
+      </p>
+      <div class="field">
+        <label for="opt-merge-png-name">Nom du PNG</label>
+        <input id="opt-merge-png-name" type="text" placeholder="ex: planche" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="opt-merge-dir">Disposition</label>
+        <select id="opt-merge-dir">
+          <option value="vertical" selected>Verticale (l’une sous l’autre)</option>
+          <option value="horizontal">Horizontale (côte à côte)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-merge-align">Alignement</label>
+        <select id="opt-merge-align">
+          <option value="center" selected>Centré</option>
+          <option value="start">Haut / gauche</option>
+          <option value="end">Bas / droite</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-merge-gap">Espacement</label>
+        <select id="opt-merge-gap">
+          <option value="0" selected>Aucun</option>
+          <option value="8">8 px</option>
+          <option value="16">16 px</option>
+          <option value="32">32 px</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-merge-bg">Fond</label>
+        <select id="opt-merge-bg">
+          <option value="white" selected>Blanc</option>
+          <option value="transparent">Transparent</option>
+        </select>
+      </div>`,
+    onShow: () => {
+      setTimeout(() => {
+        const nameInput = document.getElementById("opt-merge-png-name");
+        if (nameInput && App.files[0] && !nameInput.value) {
+          nameInput.value = App._imagePdfBaseName(App.files[0]);
+        }
+      }, 0);
+    },
+    run: async (files) => {
+      if (files.length < 2) throw new Error("Ajoutez au moins 2 images.");
+      const outputName = document.getElementById("opt-merge-png-name")?.value?.trim() || "fusion";
+      const fd = new FormData();
+      files.forEach((f) => fd.append("files", f));
+      fd.append("direction", document.getElementById("opt-merge-dir")?.value || "vertical");
+      fd.append("align", document.getElementById("opt-merge-align")?.value || "center");
+      fd.append("background", document.getElementById("opt-merge-bg")?.value || "white");
+      fd.append("gap", document.getElementById("opt-merge-gap")?.value || "0");
+      fd.append("output_name", outputName);
+      const stem = outputName.replace(/\.png$/i, "") || "fusion";
+      return API.download("/convert/merge-images", fd, `${stem}.png`);
+    },
+  },
   ocr: {
     title: "OCR",
     action: "Extraire le texte",
@@ -262,6 +382,8 @@ const App = {
     this._bindDropzone();
     this._bindRun();
     this._renderOptions();
+    this._syncFileInput();
+    this._syncDropzone();
     this._checkHealth();
     this._updateRunState();
   },
@@ -274,8 +396,10 @@ const App = {
         document.querySelectorAll(".tool-tab").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         this.tool = btn.dataset.tool;
+        this._filterFilesForTool();
         this._renderOptions();
         this._syncFileInput();
+        this._syncDropzone();
         this._updateRunState();
         TOOLS[this.tool]?.onShow?.();
       });
@@ -316,22 +440,65 @@ const App = {
     input.accept = cfg.accept || ".pdf,application/pdf";
   },
 
-  async _addFiles(list) {
+  _syncDropzone() {
     const cfg = TOOLS[this.tool];
-    const pdfs = list.filter(
-      (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
-    );
-    if (!pdfs.length) {
-      this._status("Seuls les fichiers PDF sont acceptés.", "err");
+    const hint = document.getElementById("dropzone-hint");
+    const sub = document.getElementById("dropzone-sub");
+    const empty = document.getElementById("preview-empty-text");
+    if (cfg.kind === "image") {
+      if (hint) hint.textContent = cfg.dropHint || "Glissez vos PNG ici";
+      if (sub) sub.textContent = cfg.dropSub || "plusieurs images → un seul fichier";
+      if (empty) empty.textContent = "Ajoutez des images pour prévisualiser";
+    } else {
+      if (hint) hint.textContent = "Glissez vos PDF ici";
+      if (sub) sub.textContent = "ou cliquez pour parcourir";
+      if (empty) empty.textContent = "Ajoutez un PDF pour prévisualiser les pages";
+    }
+  },
+
+  _isAccepted(file) {
+    const kind = TOOLS[this.tool]?.kind || "pdf";
+    const name = (file.name || "").toLowerCase();
+    if (kind === "image") {
+      return (
+        (file.type && file.type.startsWith("image/")) ||
+        /\.(png|jpe?g|webp|gif|bmp)$/i.test(name)
+      );
+    }
+    return file.type === "application/pdf" || name.endsWith(".pdf");
+  },
+
+  _imagePdfBaseName(file) {
+    return (file?.name || "images").replace(/\.[^.]+$/, "") || "images";
+  },
+
+  _filterFilesForTool() {
+    const kept = this.files.filter((f) => this._isAccepted(f));
+    if (kept.length === this.files.length) {
+      if (this.files.length && TOOLS[this.tool]?.kind === "image") {
+        Preview.loadImages(this.files);
+      }
       return;
     }
-    if (cfg.multiple) {
-      this.files.push(...pdfs);
-    } else {
-      this.files = [pdfs[0]];
-    }
+    this.files = kept;
     this._renderFileList();
-    this._updateRunState();
+    if (this.files.length) {
+      this._loadPreview();
+    } else {
+      Preview.clear();
+    }
+  },
+
+  async _loadPreview() {
+    const cfg = TOOLS[this.tool];
+    if (!this.files.length) {
+      Preview.clear();
+      return;
+    }
+    if (cfg.kind === "image") {
+      Preview.loadImages(this.files);
+      return;
+    }
     try {
       await Preview.load(this.files[0]);
       if (this.tool === "redact") Preview.setRedactMode(true);
@@ -351,19 +518,57 @@ const App = {
     }
   },
 
+  async _addFiles(list) {
+    const cfg = TOOLS[this.tool];
+    const accepted = list.filter((f) => this._isAccepted(f));
+    if (!accepted.length) {
+      this._status(
+        cfg.kind === "image"
+          ? "Seules les images (PNG, JPEG, WebP…) sont acceptées."
+          : "Seuls les fichiers PDF sont acceptés.",
+        "err"
+      );
+      return;
+    }
+    if (cfg.multiple) {
+      this.files.push(...accepted);
+    } else {
+      this.files = [accepted[0]];
+    }
+    this._renderFileList();
+    this._updateRunState();
+    const nameId = cfg.nameField;
+    if (nameId) {
+      const nameInput = document.getElementById(nameId);
+      if (nameInput && !nameInput.value && this.files[0]) {
+        nameInput.value = this._imagePdfBaseName(this.files[0]);
+      }
+    }
+    await this._loadPreview();
+  },
+
   _removeFile(index) {
     this.files.splice(index, 1);
     this._renderFileList();
     this._updateRunState();
-    if (this.files[0]) {
-      Preview.load(this.files[0]).catch(() => Preview.clear());
-    } else {
-      Preview.clear();
+    this._loadPreview();
+  },
+
+  _moveFile(index, delta) {
+    const j = index + delta;
+    if (j < 0 || j >= this.files.length) return;
+    const tmp = this.files[index];
+    this.files[index] = this.files[j];
+    this.files[j] = tmp;
+    this._renderFileList();
+    if (TOOLS[this.tool]?.kind === "image") {
+      Preview.loadImages(this.files);
     }
   },
 
   _renderFileList() {
     const ul = document.getElementById("file-list");
+    const canReorder = !!TOOLS[this.tool]?.multiple && this.files.length > 1;
     ul.innerHTML = this.files
       .map(
         (f, i) => `
@@ -371,12 +576,24 @@ const App = {
         <span class="text-mint-400 font-mono text-xs">${String(i + 1).padStart(2, "0")}</span>
         <span class="name" title="${f.name}">${f.name}</span>
         <span class="meta">${(f.size / 1024).toFixed(0)} Ko</span>
-        <button type="button" data-i="${i}" aria-label="Retirer">×</button>
+        ${
+          canReorder
+            ? `<button type="button" class="move" data-action="up" data-i="${i}" aria-label="Monter" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" class="move" data-action="down" data-i="${i}" aria-label="Descendre" ${i === this.files.length - 1 ? "disabled" : ""}>↓</button>`
+            : ""
+        }
+        <button type="button" data-action="remove" data-i="${i}" aria-label="Retirer">×</button>
       </li>`
       )
       .join("");
     ul.querySelectorAll("button").forEach((btn) => {
-      btn.addEventListener("click", () => this._removeFile(Number(btn.dataset.i)));
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.i);
+        const action = btn.dataset.action;
+        if (action === "up") this._moveFile(i, -1);
+        else if (action === "down") this._moveFile(i, 1);
+        else this._removeFile(i);
+      });
     });
   },
 

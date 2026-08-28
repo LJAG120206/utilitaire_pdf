@@ -8,8 +8,7 @@ from fastapi import APIRouter, File, Form, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 
 from app.services import convert_ocr
-from app.utils import save_upload, cleanup_paths, output_path, new_job_id
-from app.config import get_settings
+from app.utils import save_upload, save_image_uploads, cleanup_paths, output_path, sanitize_filename
 
 router = APIRouter(prefix="/convert", tags=["convert"])
 
@@ -44,23 +43,68 @@ async def pdf_to_images(
 
 
 @router.post("/from-images")
-async def images_to_pdf(files: list[UploadFile] = File(...)):
+async def images_to_pdf(
+    files: list[UploadFile] = File(...),
+    page_format: str = Form("a4"),
+    output_name: str = Form("images"),
+):
     if not files:
         raise HTTPException(status_code=400, detail="Au moins une image est requise.")
 
-    settings = get_settings()
     paths: list[Path] = []
     try:
-        for f in files:
-            dest = settings.upload_path / f"{new_job_id()}_{f.filename or 'image.png'}"
-            content = await f.read()
-            dest.write_bytes(content)
-            paths.append(dest)
-        out = convert_ocr.images_to_pdf(paths)
+        paths = await save_image_uploads(files)
+        out = convert_ocr.images_to_pdf(paths, page_format=page_format)
+    except HTTPException:
+        cleanup_paths(*paths)
+        raise
     except Exception as exc:  # noqa: BLE001
         cleanup_paths(*paths)
         raise HTTPException(status_code=500, detail=f"Échec de la conversion: {exc}") from exc
     finally:
         cleanup_paths(*paths)
 
-    return FileResponse(path=out, filename="from_images.pdf", media_type="application/pdf")
+    filename = sanitize_filename(output_name or "images")
+    if not filename.lower().endswith(".pdf"):
+        filename += ".pdf"
+    return FileResponse(path=out, filename=filename, media_type="application/pdf")
+
+
+@router.post("/merge-images")
+async def merge_images(
+    files: list[UploadFile] = File(...),
+    direction: str = Form("vertical"),
+    align: str = Form("center"),
+    background: str = Form("white"),
+    gap: int = Form(0),
+    output_name: str = Form("fusion"),
+):
+    if len(files) < 2:
+        raise HTTPException(status_code=400, detail="Au moins 2 images sont requises.")
+
+    paths: list[Path] = []
+    try:
+        paths = await save_image_uploads(files)
+        out = convert_ocr.merge_images(
+            paths,
+            direction=direction,
+            align=align,
+            background=background,
+            gap=gap,
+        )
+    except HTTPException:
+        cleanup_paths(*paths)
+        raise
+    except ValueError as exc:
+        cleanup_paths(*paths)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        cleanup_paths(*paths)
+        raise HTTPException(status_code=500, detail=f"Échec de la fusion: {exc}") from exc
+    finally:
+        cleanup_paths(*paths)
+
+    filename = sanitize_filename(output_name or "fusion")
+    if not filename.lower().endswith(".png"):
+        filename += ".png"
+    return FileResponse(path=out, filename=filename, media_type="image/png")

@@ -21,6 +21,8 @@ Fusion, découpage, réorganisation, rotation, masquage sécurisé (redaction), 
 | **Supprimer** | Retirer des pages |
 | **Masquer** | Redaction sécurisée (zones dessinées ou recherche de texte) — contenu réellement effacé |
 | **Export PNG** | PDF → PNG **dans le navigateur** (pdf.js + canvas, sans serveur) |
+| **PNG → PDF** | Une ou plusieurs images (PNG, JPEG, WebP…) → **un seul PDF** |
+| **Fusionner PNG** | Plusieurs images → **un seul PNG** (vertical / horizontal) |
 | **OCR** | Extraction de texte (Tesseract, FR/EN) |
 
 ---
@@ -140,6 +142,8 @@ Préfixe : `/api`
 | `POST` | `/api/redact/regions` | Masquage par zones |
 | `POST` | `/api/redact/text` | Masquage par texte |
 | `POST` | `/api/convert/to-images` | PDF → PNG (ZIP) |
+| `POST` | `/api/convert/from-images` | Images → un PDF (`files[]`, `page_format`, `output_name`) |
+| `POST` | `/api/convert/merge-images` | Images → un PNG (`files[]`, `direction`, `align`, `background`, `gap`, `output_name`) |
 | `POST` | `/api/ocr` | OCR JSON ou PDF |
 
 ---

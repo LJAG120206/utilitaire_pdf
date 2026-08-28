@@ -14,7 +14,7 @@ Document opérationnel pour **récupérer**, **installer** et **démarrer** l’
 
 ## 1. Objectif
 
-Mettre à disposition l’interface web d’administration PDF (fusion, découpage, édition, masquage, export PNG navigateur, OCR) en **local**, sans exposition Internet obligatoire.
+Mettre à disposition l’interface web d’administration PDF (fusion, découpage, édition, masquage, export PNG, PNG → PDF, fusion PNG, OCR) en **local**, sans exposition Internet obligatoire.
 
 ---
 

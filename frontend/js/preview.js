@@ -1,4 +1,4 @@
-/** PDF page preview + redaction overlay */
+/** PDF page preview + redaction overlay + image sequence preview */
 const Preview = {
   file: null,
   pageCount: 0,
@@ -6,6 +6,8 @@ const Preview = {
   thumbUrls: [],
   redactRegions: [], // {page:0-based, x,y,width,height} normalized
   drawing: null,
+  mode: "pdf", // "pdf" | "images"
+  imageFiles: [],
 
   els: {},
 
@@ -49,6 +51,7 @@ const Preview = {
 
   async load(file) {
     this.clear();
+    this.mode = "pdf";
     this.file = file;
     try {
       const info = await API.info(file);
@@ -72,8 +75,45 @@ const Preview = {
     }
   },
 
+  /** Preview a list of raster images (one "page" per file), client-side only. */
+  loadImages(files) {
+    this.clear();
+    this.mode = "images";
+    this.imageFiles = (files || []).slice();
+    this.pageCount = this.imageFiles.length;
+    this.file = this.imageFiles[0] || null;
+    if (!this.pageCount) return;
+
+    this.els.empty.classList.add("hidden");
+    this.els.stage.classList.remove("hidden");
+    this.els.nav.hidden = false;
+    if (this.els.goto) {
+      this.els.goto.max = String(this.pageCount);
+      this.els.goto.value = "1";
+    }
+    if (this.els.total) this.els.total.textContent = String(this.pageCount);
+    this.goTo(1);
+    this._buildImageThumbs();
+  },
+
   async goTo(page) {
-    if (!this.file || page < 1 || page > this.pageCount) return;
+    if (page < 1 || page > this.pageCount) return;
+    if (this.mode === "images") {
+      if (!this.imageFiles[page - 1]) return;
+      this.currentPage = page;
+      if (this.els.goto) this.els.goto.value = String(page);
+      if (this.els.total) this.els.total.textContent = String(this.pageCount);
+      const url = URL.createObjectURL(this.imageFiles[page - 1]);
+      const prev = this.els.img.dataset.url;
+      if (prev) URL.revokeObjectURL(prev);
+      this.els.img.src = url;
+      this.els.img.dataset.url = url;
+      this.els.img.onload = () => this._syncCanvas();
+      this._highlightThumb();
+      return;
+    }
+
+    if (!this.file) return;
     this.currentPage = page;
     if (this.els.goto) this.els.goto.value = String(page);
     if (this.els.total) this.els.total.textContent = String(this.pageCount);
@@ -127,6 +167,27 @@ const Preview = {
         /* skip thumb on error */
       }
     }
+  },
+
+  _buildImageThumbs() {
+    this.els.thumbs.innerHTML = "";
+    this.thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+    this.thumbUrls = [];
+    this.els.thumbs.className = "mt-4 flex gap-2 overflow-x-auto pb-2";
+
+    this.imageFiles.forEach((file, idx) => {
+      const page = idx + 1;
+      const url = URL.createObjectURL(file);
+      this.thumbUrls.push(url);
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = file.name || `Image ${page}`;
+      img.title = file.name || `Image ${page}`;
+      img.className = "thumb" + (page === this.currentPage ? " active" : "");
+      img.dataset.page = String(page);
+      img.addEventListener("click", () => this.goTo(page));
+      this.els.thumbs.appendChild(img);
+    });
   },
 
   _highlightThumb() {
@@ -252,6 +313,8 @@ const Preview = {
     this.pageCount = 0;
     this.currentPage = 1;
     this.redactRegions = [];
+    this.mode = "pdf";
+    this.imageFiles = [];
     this.thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     this.thumbUrls = [];
     if (this.els.img?.dataset.url) {
